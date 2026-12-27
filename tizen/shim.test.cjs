@@ -75,3 +75,12 @@ test('a delayed helper-context response cannot launch it after the widget is hid
   b.ctx.document.hidden=true;respond([]);
   assert.deepEqual(b.launches,[]);
 });
+test('Prefer Samsung Apps over Smart Hub, leave Home to Samsung',()=>{
+  const b=boot([{id:'org.tizen.hub',name:'Smart Hub',show:false},
+    {id:'org.tizen.store',name:'Apps',show:false}]);
+  assert.equal(b.ctx.OMARCHY_TIZEN_IDS.samsungstore,'org.tizen.store');
+  assert.equal(b.ctx.OMARCHY_TIZEN_APPS.length,1);
+  assert.equal(b.ctx.OMARCHY_TIZEN_APPS[0].name,'Samsung Apps');
+  assert.ok(!b.keys.includes('Home'));
+  assert.equal(boot([{id:'org.tizen.hub',name:'Smart Hub'}]).ctx.OMARCHY_TIZEN_APPS[0].name,'Smart Hub');
+});

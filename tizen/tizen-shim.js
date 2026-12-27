@@ -53,9 +53,14 @@
         discovering = false;
         helperInstalled = apps.some(function (a) { return a && a.id === "OmKeyCtrl0.Keys"; });
         ensureButtonHelper();
-        var seen = {}, rows = [];
+        var seen = {}, rows = [], store = null;
         apps.forEach(function (a) {
           if (!a || !a.id || !a.name || seen[a.id] || excluded.indexOf(a.id) >= 0) return;
+          // The 2018 catalog includes the system store outside normal consumer IDs.
+          if (/^(apps|samsung apps|smart hub)$/i.test(a.name)) {
+            if (!store || /^smart hub$/i.test(store.name)) store = a;
+            return;
+          }
           if (preloaded.indexOf(a.id) < 0 && (a.show === false || !/^(?:[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+|\d{9,13})$/.test(a.id) || /^\d{4}ePop\d+\./i.test(a.id) || /service|worker|preview|promotion|plugin|launcher|test|sdk|factory|daemon|dummy|agent|e-?manual|account|adplayer|privacy|security/i.test(a.name + " " + a.id))) return;
           seen[a.id] = true;
           var brand = brands[a.name.toLowerCase().replace(/[^a-z0-9]/g, "")];
@@ -67,6 +72,11 @@
           rows.push({id:id, name:a.name, appId:a.id, tizenId:a.id, iconPath:iconPaths[0] || "", iconPaths:iconPaths, brand:brand || id});
           window.OMARCHY_TIZEN_IDS[id] = a.id;
         });
+        if (store) {
+          var storeName = /^smart hub$/i.test(store.name) ? "Smart Hub" : "Samsung Apps";
+          rows.push({id:"samsungstore", brand:"samsungstore", name:storeName, appId:store.id, tizenId:store.id});
+          window.OMARCHY_TIZEN_IDS.samsungstore = store.id;
+        }
         if (!rows.length) return;
         window.OMARCHY_TIZEN_APPS = rows;
         window.dispatchEvent(new CustomEvent("omarchy-tizen-apps", {detail:rows}));
@@ -90,7 +100,7 @@
     try {
       window.tizen.systeminfo.getPropertyValue("VIDEOSOURCE", function (info) {
         inputDiscovery = false;
-        var seen = {}, rows = [];
+        var seen = {}, rows = [], store = null;
         sources(info).forEach(function (s) {
           if (!hdmi(s) || seen[s.number]) return;
           seen[s.number] = true;

@@ -6,6 +6,13 @@ var CINEMARCHY_VERSION = "0.1.0-alpha";
   // One shared app: LG webOS and the Samsung widget share one version number.
   var APP_VERSION = "2.26.0";   // keep in step with webos/app/appinfo.json and tizen/config.xml (checked by tests)
 
+  // Locally signed TV updates can have a newer version than the shared web assets.
+  if (window.OMARCHY_PLATFORM === "tizen") {
+    try {
+      var installedVersion = window.tizen.application.getCurrentApplication().appInfo.version;
+      if (installedVersion) APP_VERSION = installedVersion;
+    } catch (e) {}
+  }
   var DATA = window.OMARCHY_DATA || { version: APP_VERSION, themes: {}, wallpapers: {}, logo: "OMARCHY TV", notice: "" };
   var START_TIME = Date.now(); // real OmarchyTV uptime, no made-up offset (issue #5, point 10)
 
@@ -507,6 +514,13 @@ var CINEMARCHY_VERSION = "0.1.0-alpha";
     var saved = localStorage.getItem("omarchytv_cfg_2110");
     if (saved) cfg = Object.assign({}, DEFAULT_CFG, JSON.parse(saved));
   } catch (e) {}
+  // A private build may seed preferences once. User edits on the TV take precedence afterwards.
+  var preset = window.OMARCHY_PLATFORM === "tizen" && window.OMARCHY_TV_PRESET;
+  if (preset && preset.id && cfg.localSetupId !== preset.id) {
+    Object.assign(cfg, preset.settings);
+    cfg.localSetupId = preset.id;
+    try { localStorage.setItem("omarchytv_cfg_2110", JSON.stringify(cfg)); } catch (e) {}
+  }
   try {
     var radioPrefs = JSON.parse(localStorage.getItem("omarchytv.radio.v1") || "null");
     if (radioPrefs && radioPrefs.animated) cfg.radiomarchyAnimated = radioPrefs.animated;
@@ -625,6 +639,36 @@ var CINEMARCHY_VERSION = "0.1.0-alpha";
     if (typeof p !== "string" || p.length > 1024 || /[\x00-\x1f"'<>\\]|\/\.\.(\/|$)/.test(p)) return undefined;
     return /^(file:\/\/)?\/[^\/]/.test(p) ? p : undefined;
   }
+  var streamingTiles = [
+    {id:"prime", name:"Prime Video", fg:"#28b9ff", bg:"#06233b", url:"https://www.primevideo.com/", ids:["org.tizen.primevideo","evKhCgZelL.AmazonIgnitionLauncher2","3201512006785","3201910019365"]},
+    {id:"youtube", name:"YouTube", fg:"#fff", bg:"#c41419", url:"https://www.youtube.com/tv", ids:["9Ur5IzDKqV.TizenYouTube","111299001912"]},
+    {id:"hbomax", name:"HBO Max", fg:"#fff", bg:"#21154b", url:"https://www.hbomax.com/", ids:["5b8c3eb16b.BeamCTVDev","3202301029760"]}
+  ];
+  function addStreamingTiles(out) {
+    streamingTiles.forEach(function (tile) {
+      var found = out.some(function (a) {
+        return a.brand === tile.id || a.id === tile.id || tile.ids.indexOf(a.tizenId) !== -1;
+      });
+      if (!found) out.push({id:tile.id,brand:tile.id,name:tile.name,sub:tile.name,fg:tile.fg,bg:tile.bg,
+        appId:tile.ids[0],tizenId:tile.ids[0],streamShortcut:tile});
+    });
+    return out;
+  }
+  function launchStream(tile) {
+    var i = 0;
+    function next() {
+      if (i >= tile.ids.length) {
+        openModal(tile.name, "Install " + tile.name + " in Samsung Apps for native playback. Browser playback may be limited.", [
+          {label:"Open website",right:"Web",act:function(){ closeModal(); openUrlOnTv(tile.url); }},
+          {label:"Back",act:function(){ closeModal(); }}
+        ]);
+        return;
+      }
+      var id = tile.ids[i++];
+      try { window.tizen.application.launch(id, function(){}, next); } catch (e) { next(); }
+    }
+    next();
+  }
   function tizenAppList(list) {
     if (!list || typeof list.length !== "number") return null;
     var out = [], seen = {};
@@ -643,7 +687,7 @@ var CINEMARCHY_VERSION = "0.1.0-alpha";
       out.push({ id: a.id, name: a.name.replace(/[<>&"]/g, ""), appId: typeof a.appId === "string" && a.appId ? a.appId : a.tizenId,
         tizenId: a.tizenId, brand: brand, bg: look.bg, fg: look.fg, sub: look.sub, iconPaths: icons.length ? icons : undefined });
     }
-    return out.length ? out : null;
+    return out.length && window.OMARCHY_STREAM_SHORTCUTS ? addStreamingTiles(out) : (out.length ? out : null);
   }
   function setTizenApps(list) { applyAppList(tizenAppList(list)); }
   function applyAppList(apps) {
@@ -3700,6 +3744,7 @@ var CINEMARCHY_VERSION = "0.1.0-alpha";
   }, 5000);
 
   function launchApp(app) {
+    if (app && app.streamShortcut) return launchStream(app.streamShortcut);
     if (!app) return;
     if (app.id === "tv" && cfg.tvInput) {
       var target = tvInputTarget();

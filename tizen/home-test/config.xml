@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://localhost/omarchy-home-test" version="1.2.0" viewmodes="maximized">
+ <tizen:application id="OmHomeTest.Check" package="OmHomeTest" required_version="4.0"/>
+ <content src="index.html"/>
+ <icon src="icon.png"/>
+ <name>Omarchy Remote Test</name>
+ <access origin="*"/>
+ <feature name="http://tizen.org/feature/web.service"/>
+ <tizen:metadata key="http://samsung.com/tv/metadata/allow.bgservice" value="true"/>
+ <tizen:privilege name="http://tizen.org/privilege/internet"/>
+ <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+ <tizen:privilege name="http://tizen.org/privilege/application.info"/>
+ <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+ <tizen:profile name="tv-samsung"/>
+ <tizen:service id="OmHomeTest.Checker" on-boot="false" auto-restart="false">
+   <tizen:content src="service.js"/>
+   <tizen:name>RemoteCheck</tizen:name>
+   <tizen:description>One-time service availability test</tizen:description>
+ </tizen:service>
+ <tizen:setting screen-orientation="landscape" background-support="enable" hwkey-event="enable"/>
+</widget>

@@ -1,5 +1,7 @@
 # Install OmarchyTV on Samsung Tizen
 
+See [NU710D field notes](NU710D.md) for custom builds, dashboard setup, remote test results and recovery.
+
 The Samsung widget shares its interface with `webos/app/`. It discovers installed
 consumer apps, displays their artwork, and selects native TV and HDMI sources.
 App order and hidden-app settings survive catalogue refreshes.

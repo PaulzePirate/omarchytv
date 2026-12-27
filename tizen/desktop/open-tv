@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+host=${1:?Usage: open-tv TV_IP DEVICE_NAME}
+device=${2:?Supply the device name printed by sdb devices}
+sdk=${TIZEN_STUDIO_HOME:-"$HOME/tizen-studio"}/tools
+timeout 10 "$sdk/sdb" connect "$host"
+"$sdk/sdb" devices | awk -v ip="$host:26101" -v name="$device" '
+  $1 == ip && $2 == "device" && $3 == name { matchCount++ }
+  $2 == "device" && $3 == name { total++ }
+  END { exit !(matchCount == 1 && total == 1) }' || {
+    echo "Target missing or ambiguous. Check sdb devices." >&2
+    exit 1
+}
+timeout 20 "$sdk/ide/bin/tizen" run -p OmarchyTV0.OmarchyTV -t "$device"

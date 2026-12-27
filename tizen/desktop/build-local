@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Build and sign a private update. Does not contact the TV.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")/.." && pwd)
+version=${1:?Usage: build-local VERSION PROFILE [PRESET_JSON]}
+profile=${2:?Supply the Samsung signing profile}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+cli=${TIZEN_STUDIO_HOME:-"$HOME/tizen-studio"}/tools/ide/bin/tizen
+[[ -x $cli ]] || { echo "Set TIZEN_STUDIO_HOME to your SDK folder" >&2; exit 1; }
+mkdir -p "$here/out"
+out=$(mktemp -d "$here/out/private-$version-XXXXXX")
+args=(--stage --widget-version "$version" --stream-shortcuts)
+if [[ $# -eq 3 ]]; then args+=(--preset "$3"); fi
+python3 "$here/build-wgt.py" "$out" "${args[@]}"
+mkdir "$out/signed"
+"$cli" package -t wgt -s "$profile" -o "$out/signed" -- "$out/stage"
+unzip -tq "$out/signed/OmarchyTV.wgt"
+echo "Signed update in $out/signed"
